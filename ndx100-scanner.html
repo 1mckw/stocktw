@@ -3,14 +3,14 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-<title>NDX100 日線掃描器 · 趨勢線 / Creek / Ice</title>
-<meta name="description" content="NDX100 / DJI30 / CRYPTO10 日線四點成線掃描器：向上／向下趨勢線、Creek、Ice，附逐日 Chartpack。" />
+<title>台股日線掃描器 · 趨勢線 / Creek / Ice</title>
+<meta name="description" content="台灣50 / 中型100 / 富櫃50 日線四點成線掃描器：向上／向下趨勢線、Creek、Ice，附逐日 Chartpack。" />
 <meta name="theme-color" content="#161618" />
 <meta name="color-scheme" content="dark" />
 <meta name="mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-<meta name="apple-mobile-web-app-title" content="NDX 掃描" />
+<meta name="apple-mobile-web-app-title" content="台股掃描" />
 <meta name="format-detection" content="telephone=no" />
 <script>if (/\.github\.io$/i.test(location.hostname)) document.documentElement.classList.add("is-pages");</script>
 <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -1197,9 +1197,9 @@
           <span class="filter-bar-label">篩選</span>
           <div class="filter-chips" role="group">
             <button type="button" class="filter-chip" id="filterIndexAll" data-index="all" aria-pressed="true">ALL</button>
-            <button type="button" class="filter-chip" id="filterIndexNdx" data-index="ndx100" aria-pressed="false">NDX100</button>
-            <button type="button" class="filter-chip" id="filterIndexDji" data-index="dji30" aria-pressed="false">DJI30</button>
-            <button type="button" class="filter-chip" id="filterIndexCrypto" data-index="crypto30" aria-pressed="false">CRYPTO10</button>
+            <button type="button" class="filter-chip" id="filterIndexTw50" data-index="tw50" aria-pressed="false">台灣50</button>
+            <button type="button" class="filter-chip" id="filterIndexMid100" data-index="mid100" aria-pressed="false">中型100</button>
+            <button type="button" class="filter-chip" id="filterIndexOtc50" data-index="otc50" aria-pressed="false">富櫃50</button>
             <button type="button" class="filter-chip" id="filterBreakout" data-filter="breakout" aria-pressed="false" title="趨勢線近 5 根收盤穿越。200 高低不計入。加上「過去訊號」則改看忽略 1–20 根">突破</button>
             <button type="button" class="filter-chip" id="filterReclaim" data-filter="reclaim" aria-pressed="false" title="趨勢線近 5 根先收盤跌破再收回。200 高低不計入。加上「過去訊號」則改看忽略 1–20 根">收回</button>
             <button type="button" class="filter-chip" id="filterTouch" data-filter="touch" aria-pressed="false" title="趨勢線近 5 根觸碰。200 高低不計入">觸碰</button>
@@ -1257,54 +1257,21 @@
 </div>
 
 <script>
-/* ========== 成分股 fallback ========== */
-const NDX100_FALLBACK = [
-  "AAPL","ABNB","ADBE","ADI","ADP","ADSK","AEP","ALAB","ALNY","AMAT","AMD","AMGN","AMZN","APP",
-  "ARM","ASML","AVGO","AXON","BKR","BKNG","CCEP","CDNS","CEG","CMCSA","COST","CPRT","CRWD","CRWV",
-  "CSCO","CSX","CTAS","DASH","DDOG","DXCM","EXC","FANG","FAST","FER","FTNT","GEHC","GILD","GOOG",
-  "GOOGL","HON","HONA","IDXX","INTC","INTU","ISRG","KDP","KLAC","LIN","LITE","LRCX","MAR","MCHP",
-  "MDLZ","MELI","META","MNST","MPWR","MRNA","MRVL","MSFT","MSTR","MU","NBIS","NFLX","NVDA","NXPI",
-  "ODFL","ORLY","PANW","PAYX","PCAR","PDD","PEP","PLTR","PYPL","QCOM","REGN","RKLB","ROP","ROST",
-  "SBUX","SHOP","SNDK","SNPS","STX","TER","TMUS","TRI","TSLA","TTWO","TXN","VRTX","WDAY","WDC",
-  "WMT","XEL"
-];
-
-/** 道瓊 30（2025-11 · NVDA 取代 INTC、AMZN 取代 WBA） */
-const DJI30_FALLBACK = [
-  "AAPL","AMGN","AMZN","AXP","BA","CAT","CRM","CSCO","CVX","DIS",
-  "DOW","GS","HD","HON","IBM","JNJ","JPM","KO","MCD","MMM",
-  "MRK","MSFT","NKE","NVDA","PG","TRV","UNH","V","VZ","WMT"
-];
-
-/** Crypto 市值前 10（不含穩定幣；Bybit USDT 永續） */
-const CRYPTO30_FALLBACK = [
-  "BTCUSDT","ETHUSDT","BNBUSDT","XRPUSDT","SOLUSDT",
-  "TRXUSDT","HYPEUSDT","ZECUSDT","DOGEUSDT","XMRUSDT"
-];
-
+/* ========== 成分股 ========== */
 const INDEXES = {
-  ndx100: {
-    label: "NDX100",
-    fallback: NDX100_FALLBACK,
-    apiPath: "/api/ndx100",
-    minRows: 50
-  },
-  dji30: {
-    label: "DJI30",
-    fallback: DJI30_FALLBACK,
-    apiPath: "/api/dji30",
-    minRows: 25
-  },
-  crypto30: {
-    label: "CRYPTO10",
-    fallback: CRYPTO30_FALLBACK,
-    apiPath: "/api/crypto30",
-    minRows: 8
-  }
+  tw50: { label: "台灣50", minRows: 40 },
+  mid100: { label: "中型100", minRows: 80 },
+  otc50: { label: "富櫃50", minRows: 40 }
 };
 
+const listedNames = new Map();
+
 function displaySymbol(sym) {
-  return String(sym || "").replace(/USDT$/i, "").replace(/-USD$/i, "").replace(/\d+$/, "");
+  return String(sym || "").replace(/\.TWO$/i, "").replace(/\.TW$/i, "");
+}
+
+function displayName(row) {
+  return (row && row.name) || listedNames.get(row && row.symbol) || listedNames.get(String(row).toUpperCase()) || "";
 }
 
 const CFG = {
@@ -1345,14 +1312,14 @@ const CFG = {
 /* ========== State ========== */
 const INDEX_CHIP_IDS = [
   ["filterIndexAll", "all"],
-  ["filterIndexNdx", "ndx100"],
-  ["filterIndexDji", "dji30"],
-  ["filterIndexCrypto", "crypto30"]
+  ["filterIndexTw50", "tw50"],
+  ["filterIndexMid100", "mid100"],
+  ["filterIndexOtc50", "otc50"]
 ];
 
 const state = {
   index: "all",
-  symbols: [...NDX100_FALLBACK],
+  symbols: [],
   results: [],
   cache: {},          // symbol → 完整日線（未截斷）
   selected: null,
@@ -1372,7 +1339,7 @@ const state = {
 
 function currentIndexConfig() {
   if (state.index === "all") return { label: "ALL" };
-  return INDEXES[state.index] || INDEXES.ndx100;
+  return INDEXES[state.index] || { label: "台股" };
 }
 
 function setIndexChipsDisabled(on) {
@@ -1422,17 +1389,8 @@ function todayISO() {
   return `${y}-${m}-${day}`;
 }
 
-function isCryptoSymbol(symbol, indexes) {
-  const s = String(symbol || "").toUpperCase();
-  if (s.endsWith("USDT") || s.endsWith("-USD")) return true;
-  return (indexes || []).includes("crypto30");
-}
-
-function toBybitSymbol(symbol) {
-  let s = String(symbol || "").toUpperCase().replace(/-/g, "").replace(/\d+/g, "");
-  if (s.endsWith("USDT")) return s;
-  if (s.endsWith("USD")) return s.slice(0, -3) + "USDT";
-  return s ? s + "USDT" : s;
+function isCryptoSymbol() {
+  return false;
 }
 
 function priceDecimals(crypto, sample) {
@@ -1553,54 +1511,39 @@ function parseYahooBars(json) {
   return bars;
 }
 
-async function fetchIndexSymbols(indexKey = state.index) {
-  const cfg = INDEXES[indexKey] || INDEXES.ndx100;
-  const urls =
-    indexKey === "ndx100"
-      ? [
-          `${LOCAL_BASE}${cfg.apiPath}`,
-          "https://api.allorigins.win/raw?url=" + encodeURIComponent("https://api.nasdaq.com/api/quote/list-type/nasdaq100"),
-          "https://corsproxy.io/?" + encodeURIComponent("https://api.nasdaq.com/api/quote/list-type/nasdaq100")
-        ]
-      : [`${LOCAL_BASE}${cfg.apiPath}`];
-
+async function fetchListedUniverse() {
+  const urls = [`${LOCAL_BASE}/api/listed`, `${LOCAL_BASE}/listed.json`, "listed.json"];
+  let lastErr = null;
   for (const url of urls) {
     try {
       const res = await fetch(url, { headers: { Accept: "application/json" } });
       if (!res.ok) continue;
       const json = await res.json();
-      if (indexKey === "dji30" || indexKey === "crypto30") {
-        const syms = json?.symbols;
-        if (Array.isArray(syms) && syms.length >= cfg.minRows) {
-          const mapped = syms.map(s => String(s).toUpperCase()).filter(Boolean);
-          return indexKey === "crypto30" ? mapped : mapped.sort();
+      const stocks = json?.stocks;
+      if (!Array.isArray(stocks) || !stocks.length) continue;
+      listedNames.clear();
+      const membership = new Map();
+      for (const s of stocks) {
+        const sym = String(s.symbol || "").toUpperCase();
+        if (!sym) continue;
+        const idxs = (s.indexes || []).filter(k => INDEXES[k]);
+        if (!idxs.length) continue;
+        listedNames.set(sym, s.name || "");
+        if (!membership.has(sym)) membership.set(sym, []);
+        for (const k of idxs) {
+          if (!membership.get(sym).includes(k)) membership.get(sym).push(k);
         }
-        continue;
       }
-      const rows = json?.data?.data?.rows;
-      if (Array.isArray(rows) && rows.length >= cfg.minRows) {
-        return rows.map(r => r.symbol).filter(Boolean).sort();
-      }
-    } catch (_) { /* try next */ }
+      if (membership.size) return membership;
+    } catch (e) {
+      lastErr = e;
+    }
   }
-  return [...cfg.fallback];
+  throw lastErr || new Error("no listed.json");
 }
 
 async function fetchAllUniverseSymbols() {
-  const membership = new Map();
-  for (const key of Object.keys(INDEXES)) {
-    let syms;
-    try {
-      syms = await fetchIndexSymbols(key);
-    } catch (_) {
-      syms = [...INDEXES[key].fallback];
-    }
-    for (const s of syms) {
-      if (!membership.has(s)) membership.set(s, []);
-      if (!membership.get(s).includes(key)) membership.get(s).push(key);
-    }
-  }
-  return membership;
+  return fetchListedUniverse();
 }
 
 function sleepMs(ms) {
@@ -3264,7 +3207,8 @@ function renderList(opts = {}) {
       + (r.error ? " err" : "");
     const symEl = document.createElement("span");
     symEl.className = "sym";
-    symEl.textContent = displaySymbol(r.symbol);
+    const nm = r.name || listedNames.get(String(r.symbol || "").toUpperCase()) || "";
+    symEl.textContent = nm ? `${displaySymbol(r.symbol)} ${nm}` : displaySymbol(r.symbol);
     el.appendChild(symEl);
 
     const tagBox = document.createElement("span");
@@ -3363,7 +3307,12 @@ function analyzeRow(symbol, fullBars, dateStr, indexes) {
   if (analysis.up) analysis.up.windowSize = analysis.up.windowSize || analysis.window;
   if (analysis.down) analysis.down.windowSize = analysis.down.windowSize || analysis.window;
   const trimmed = trimBarsForPack(bars, analysis, null, crypto);
-  return { symbol, bars: trimmed.bars, analysis: trimmed.analysis };
+  return {
+    symbol,
+    name: listedNames.get(String(symbol || "").toUpperCase()) || "",
+    bars: trimmed.bars,
+    analysis: trimmed.analysis
+  };
 }
 
 const CHART_ZOOM_MIN = 20;
@@ -3500,7 +3449,8 @@ function renderPack() {
     const ev = recentLineEventsAt(r, skip);
     const symEl = document.createElement("span");
     symEl.className = "sym";
-    symEl.textContent = displaySymbol(r.symbol);
+    const packNm = r.name || listedNames.get(String(r.symbol || "").toUpperCase()) || "";
+    symEl.textContent = packNm ? `${displaySymbol(r.symbol)} ${packNm}` : displaySymbol(r.symbol);
     const dateEl = document.createElement("span");
     dateEl.className = "pack-date";
     dateEl.textContent = state.packDate || "";
@@ -3720,6 +3670,7 @@ function mapPackRow(r, json) {
   const indexes = r.indexes || (idx ? [idx] : null);
   return {
     symbol: r.symbol,
+    name: r.name || listedNames.get(String(r.symbol || "").toUpperCase()) || "",
     error: r.error || null,
     index: idx,
     indexes,
@@ -3885,7 +3836,7 @@ async function runScan() {
   disconnectPackCharts();
   $("packView").innerHTML = "";
   showPane("emptyHint");
-  setViewerTitle("掃描中", "分析 NDX100 · DJI30 · CRYPTO10 日線…");
+  setViewerTitle("掃描中", "分析 台灣50 · 中型100 · 富櫃50 日線…");
   if ($("listCount")) {
     $("listCount").textContent = "掃描中…";
     replayAnim($("listCount"), "is-swap");
@@ -3899,14 +3850,14 @@ async function runScan() {
   let membership;
   try {
     membership = await fetchAllUniverseSymbols();
-  } catch (_) {
-    membership = new Map();
-    for (const key of Object.keys(INDEXES)) {
-      for (const s of INDEXES[key].fallback) {
-        if (!membership.has(s)) membership.set(s, []);
-        if (!membership.get(s).includes(key)) membership.get(s).push(key);
-      }
-    }
+  } catch (e) {
+    setStatusText(`無法載入 listed.json：${e.message || e}`);
+    document.body.classList.remove("is-scanning");
+    $("btnScan").disabled = false;
+    $("btnScan").classList.remove("is-busy");
+    $("btnStop").disabled = true;
+    setIndexChipsDisabled(false);
+    return;
   }
   state.symbols = [...membership.keys()];
 
@@ -3933,6 +3884,7 @@ async function runScan() {
     } catch (e) {
       state.results.push({
         symbol: sym,
+        name: listedNames.get(String(sym || "").toUpperCase()) || "",
         error: String(e.message || e),
         indexes: membership.get(sym) || [state.index]
       });
@@ -3968,9 +3920,9 @@ async function runScan() {
 $("packDate").value = todayISO();
 $("packDate").max = todayISO();
 $("filterIndexAll").onclick = () => selectIndex("all");
-$("filterIndexNdx").onclick = () => selectIndex("ndx100");
-$("filterIndexDji").onclick = () => selectIndex("dji30");
-$("filterIndexCrypto").onclick = () => selectIndex("crypto30");
+$("filterIndexTw50").onclick = () => selectIndex("tw50");
+$("filterIndexMid100").onclick = () => selectIndex("mid100");
+$("filterIndexOtc50").onclick = () => selectIndex("otc50");
 syncIndexUi();
 $("btnScan").onclick = () => runScan();
 $("btnStop").onclick = () => { state.stop = true; };

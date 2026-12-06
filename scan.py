@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Headless NDX100 / DJI30 / CRYPTO10 daily scanner for local use and GitHub Actions.
+"""Headless 台灣50 / 中型100 / 富櫃50 daily scanner (stock-us framework, TW products).
 
 Trend lines follow the four-point expanding-window rules (same concept as ts):
   ≥4 merged wick touches, support slope ≥ 0, resistance slope ≤ 0.
@@ -15,25 +15,15 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from server import (
-    CRYPTO30_SYMBOLS,
-    DJI30_SYMBOLS,
+    INDEX_IDS,
+    INDEX_LABELS,
     PACKS_DIR,
+    canonical_index,
     ensure_packs_dir,
-    fetch_bybit_kline,
+    fetch_listed_stocks,
     http_get,
-    is_crypto_symbol,
+    universe_indexes,
 )
-
-NDX100_FALLBACK = [
-    "AAPL", "ABNB", "ADBE", "ADI", "ADP", "ADSK", "AEP", "ALAB", "ALNY", "AMAT", "AMD", "AMGN", "AMZN", "APP",
-    "ARM", "ASML", "AVGO", "AXON", "BKR", "BKNG", "CCEP", "CDNS", "CEG", "CMCSA", "COST", "CPRT", "CRWD", "CRWV",
-    "CSCO", "CSX", "CTAS", "DASH", "DDOG", "DXCM", "EXC", "FANG", "FAST", "FER", "FTNT", "GEHC", "GILD", "GOOG",
-    "GOOGL", "HON", "HONA", "IDXX", "INTC", "INTU", "ISRG", "KDP", "KLAC", "LIN", "LITE", "LRCX", "MAR", "MCHP",
-    "MDLZ", "MELI", "META", "MNST", "MPWR", "MRNA", "MRVL", "MSFT", "MSTR", "MU", "NBIS", "NFLX", "NVDA", "NXPI",
-    "ODFL", "ORLY", "PANW", "PAYX", "PCAR", "PDD", "PEP", "PLTR", "PYPL", "QCOM", "REGN", "RKLB", "ROP", "ROST",
-    "SBUX", "SHOP", "SNDK", "SNPS", "STX", "TER", "TMUS", "TRI", "TSLA", "TTWO", "TXN", "VRTX", "WDAY", "WDC",
-    "WMT", "XEL",
-]
 
 PIVOT_LEFT = 3
 PIVOT_RIGHT = 3
@@ -70,34 +60,7 @@ def median_gap_days(bars: list[dict]) -> float:
 
 
 def price_decimals(symbol: str, sample: float) -> int:
-    if is_crypto_symbol(symbol):
-        return 6 if abs(float(sample)) >= 1 else 8
     return 2
-
-
-def parse_bybit_bars(payload: dict, symbol: str = "") -> list[dict]:
-    rows = list(reversed((payload.get("result") or {}).get("list") or []))
-    bars = []
-    for row in rows:
-        if not row or len(row) < 5:
-            continue
-        try:
-            o, h, l, c = float(row[1]), float(row[2]), float(row[3]), float(row[4])
-        except (TypeError, ValueError, IndexError):
-            continue
-        nd = price_decimals(symbol, c)
-        bars.append({
-            "t": int(row[0]),
-            "o": round(o, nd),
-            "h": round(h, nd),
-            "l": round(l, nd),
-            "c": round(c, nd),
-        })
-    if len(bars) < 50:
-        raise ValueError("too few bars")
-    if median_gap_days(bars) > 5:
-        raise ValueError(f"非日線資料（gap≈{median_gap_days(bars):.1f}d）")
-    return bars
 
 
 def parse_yahoo_bars(payload: dict, symbol: str = "") -> list[dict]:
@@ -137,19 +100,6 @@ def parse_yahoo_bars(payload: dict, symbol: str = "") -> list[dict]:
     return bars
 
 
-def fetch_ndx_symbols() -> list[str]:
-    try:
-        raw = http_get("https://api.nasdaq.com/api/quote/list-type/nasdaq100")
-        data = json.loads(raw.decode("utf-8"))
-        rows = (((data.get("data") or {}).get("data") or {}).get("rows")) or []
-        syms = sorted({str(r.get("symbol") or "").upper() for r in rows if r.get("symbol")})
-        if len(syms) >= 50:
-            return syms
-    except Exception as e:
-        print(f"nasdaq list failed: {e}")
-    return list(NDX100_FALLBACK)
-
-
 def _is_rate_limit(err: BaseException) -> bool:
     if getattr(err, "code", None) == 429:
         return True
@@ -158,23 +108,6 @@ def _is_rate_limit(err: BaseException) -> bool:
 
 
 def fetch_daily_bars(symbol: str) -> list[dict]:
-    if is_crypto_symbol(symbol):
-        last = None
-        backoff = 0.4
-        for attempt in range(4):
-            try:
-                return parse_bybit_bars(fetch_bybit_kline(symbol), symbol)
-            except Exception as e:
-                last = e
-                if _is_rate_limit(e) and attempt < 3:
-                    time.sleep(backoff)
-                    backoff = min(backoff * 2, 8)
-                    continue
-                if attempt < 3:
-                    time.sleep(0.15)
-                    continue
-                break
-        raise last or RuntimeError("fetch failed")
     last = None
     backoff = 0.4
     for rng in ("5y", "10y"):
@@ -572,21 +505,20 @@ def slim_line(L):
     }
 
 
-def scan_index(index: str, date_str: str, sleep_s: float) -> dict:
-    if index == "dji30":
-        symbols = list(DJI30_SYMBOLS)
-        label = "DJI30"
-    elif index == "crypto30":
-        symbols = list(CRYPTO30_SYMBOLS)
-        label = "CRYPTO10"
-    else:
-        symbols = fetch_ndx_symbols()
-        label = "NDX100"
-        index = "ndx100"
+def scan_listed(date_str: str, sleep_s: float, index: str = "all") -> list[dict]:
+    stocks = fetch_listed_stocks(refresh=True)
+    stocks = [s for s in stocks if universe_indexes(s.get("indexes"))]
+    want = canonical_index(index) if index and index != "all" else ""
+    if want in INDEX_IDS:
+        stocks = [s for s in stocks if want in universe_indexes(s.get("indexes"))]
     results = []
     ok = 0
-    for i, sym in enumerate(symbols, 1):
-        print(f"[{i}/{len(symbols)}] {sym}", flush=True)
+    total = len(stocks)
+    for i, stock in enumerate(stocks, 1):
+        sym = stock["symbol"]
+        name = stock.get("name") or ""
+        idxs = [canonical_index(x) for x in (stock.get("indexes") or []) if canonical_index(x) in INDEX_IDS]
+        print(f"[{i}/{total}] {sym} {name}", flush=True)
         try:
             full = fetch_daily_bars(sym)
             bars = bars_as_of(full, date_str)
@@ -598,6 +530,9 @@ def scan_index(index: str, date_str: str, sleep_s: float) -> dict:
                 bars = bars[-CHART_WINDOW:]
             results.append({
                 "symbol": sym,
+                "name": name,
+                "index": idxs[0] if idxs else None,
+                "indexes": idxs,
                 "bars": bars,
                 "analysis": {
                     "window": analysis["window"],
@@ -608,20 +543,34 @@ def scan_index(index: str, date_str: str, sleep_s: float) -> dict:
             })
             ok += 1
         except Exception as e:
-            results.append({"symbol": sym, "error": str(e)})
+            results.append({
+                "symbol": sym,
+                "name": name,
+                "index": idxs[0] if idxs else None,
+                "indexes": idxs,
+                "error": str(e),
+            })
             print(f"  fail: {e}", flush=True)
             time.sleep(sleep_s if sleep_s > 0 else 0.4)
         else:
             if sleep_s > 0:
                 time.sleep(sleep_s)
-    return {
-        "date": date_str,
-        "index": index,
-        "indexLabel": label,
-        "savedAt": datetime.now(timezone.utc).isoformat(),
-        "count": ok,
-        "results": results,
-    }
+    saved_at = datetime.now(timezone.utc).isoformat()
+    packs = []
+    for idx in INDEX_IDS:
+        rows = [r for r in results if idx in (r.get("indexes") or [])]
+        if not rows:
+            continue
+        packs.append({
+            "date": date_str,
+            "index": idx,
+            "indexLabel": INDEX_LABELS[idx],
+            "savedAt": saved_at,
+            "count": sum(1 for r in rows if r.get("bars")),
+            "results": rows,
+        })
+    print(f"scan ok {ok}/{total} · packs {len(packs)}", flush=True)
+    return packs
 
 
 def recent_signal(row: dict, lookback: int = TREND_SIGNAL_BARS) -> str:
@@ -669,8 +618,8 @@ def write_latest_md(out: Path, packs: list[dict]) -> None:
         lines.append("")
         lines.append(f"可用圖表 **{pack.get('count', 0)}** 檔。在 GitHub Pages 開啟掃描器檢視圖表。")
         lines.append("")
-        lines.append("| 代號 | 近 5 根 | 線 |")
-        lines.append("| --- | --- | --- |")
+        lines.append("| 代號 | 名稱 | 近 5 根 | 線 |")
+        lines.append("| --- | --- | --- | --- |")
         for r in pack.get("results") or []:
             sig = recent_signal(r) if r.get("bars") else (r.get("error") or "無資料")
             a = r.get("analysis") or {}
@@ -679,7 +628,9 @@ def write_latest_md(out: Path, packs: list[dict]) -> None:
                 L = a.get(key)
                 if L and L.get("label"):
                     labels.append(L["label"])
-            lines.append(f"| {r.get('symbol')} | {sig or '—'} | {' / '.join(labels) or '—'} |")
+            sym = str(r.get("symbol") or "").removesuffix(".TWO").removesuffix(".TW")
+            name = r.get("name") or ""
+            lines.append(f"| {sym} | {name} | {sig or '—'} | {' / '.join(labels) or '—'} |")
         lines.append("")
     (out.parent / "LATEST.md").write_text("\n".join(lines), encoding="utf-8")
 
@@ -695,7 +646,7 @@ def write_manifest(out: Path) -> dict:
             continue
         date = name[-10:]
         index = name[:-11]
-        if not index:
+        if canonical_index(index) not in INDEX_IDS:
             continue
         try:
             data = json.loads(fp.read_text(encoding="utf-8"))
@@ -715,24 +666,21 @@ def write_manifest(out: Path) -> dict:
 
 
 def main() -> None:
-    p = argparse.ArgumentParser(description="Scan NDX100 / DJI30 / CRYPTO10 daily trend lines")
-    p.add_argument("--index", choices=["ndx100", "dji30", "crypto30", "both"], default="both")
+    p = argparse.ArgumentParser(description="Scan 台灣50 / 中型100 / 富櫃50 daily trend lines")
+    p.add_argument("--index", default="all", help="all | tw50 | mid100 | otc50")
     p.add_argument("--date", default="", help="YYYY-MM-DD (UTC today if empty)")
-    p.add_argument("--sleep", type=float, default=0, help="delay after each successful Yahoo request (0 = none; 429/fail still backs off)")
+    p.add_argument("--sleep", type=float, default=0.25, help="delay after each successful Yahoo request")
     p.add_argument("--out", default="", help="output directory (default chartpacks/)")
     args = p.parse_args()
     date_str = args.date.strip() or today_iso()
     out = Path(args.out) if args.out else PACKS_DIR
     out.mkdir(parents=True, exist_ok=True)
     ensure_packs_dir()
-    indexes = ["ndx100", "dji30", "crypto30"] if args.index == "both" else [args.index]
-    written = []
-    for idx in indexes:
-        pack = scan_index(idx, date_str, args.sleep)
-        fp = out / f"{idx}-{date_str}.json"
+    written = scan_listed(date_str, args.sleep, args.index.strip() or "all")
+    for pack in written:
+        fp = out / f"{pack['index']}-{date_str}.json"
         fp.write_text(json.dumps(pack, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
         print(f"wrote {fp} · {pack['count']} ok", flush=True)
-        written.append(pack)
     write_manifest(out)
     write_latest_md(out, written)
     print("wrote chartpacks/manifest.json and LATEST.md", flush=True)
