@@ -2,6 +2,27 @@
   "packs": [
     {
       "index": "tw50",
+      "date": "2026-12-11",
+      "file": "tw50-2026-12-11.json",
+      "label": "台灣50",
+      "count": 50
+    },
+    {
+      "index": "otc50",
+      "date": "2026-12-11",
+      "file": "otc50-2026-12-11.json",
+      "label": "富櫃50",
+      "count": 50
+    },
+    {
+      "index": "mid100",
+      "date": "2026-12-11",
+      "file": "mid100-2026-12-11.json",
+      "label": "中型100",
+      "count": 99
+    },
+    {
+      "index": "tw50",
       "date": "2026-12-10",
       "file": "tw50-2026-12-10.json",
       "label": "台灣50",
