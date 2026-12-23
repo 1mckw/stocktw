@@ -49,6 +49,8 @@ MIN_TOUCHES = 4
 WINDOWS = [200, 300, 400, 500, 600, 800, 1000]
 CHART_WINDOW = 1000
 TREND_SIGNAL_BARS = 5
+HL_WINDOW = 200
+HL_FRESH_BARS = 20
 
 
 def today_iso() -> str:
@@ -469,6 +471,71 @@ def pack_line(bars, line, kind, touches, body_n, wick_n, lookback, *, pivots=Non
     return out
 
 
+def _arg_hl_extreme(bars, start, end, kind):
+    i = start
+    for j in range(start + 1, end):
+        if kind == "low":
+            if bars[j]["l"] <= bars[i]["l"]:
+                i = j
+        elif bars[j]["h"] >= bars[i]["h"]:
+            i = j
+    return i
+
+
+def _pack_hl_level(bars, kind, idx, lookback):
+    px = bars[idx]["l"] if kind == "support" else bars[idx]["h"]
+    line = {"m": 0.0, "b": px}
+    resistance = kind == "resistance"
+    body_n, wick_n = pierce_counts(_bar_cols(bars), line, resistance, idx + 1, len(bars) - 1)
+    packed = pack_line(bars, line, kind, [idx], body_n, wick_n, lookback)
+    packed["label"] = "200低" if kind == "support" else "200高"
+    packed["type"] = "hlLow" if kind == "support" else "hlHigh"
+    packed["drawFrom"] = idx
+    packed["drawTo"] = len(bars) - 1
+    return packed
+
+
+def _analyze_hl200(bars):
+    """Highest and lowest in the 200 bars before the latest 20, drawn flat through those 20 bars."""
+    n = len(bars)
+    struct_to = n - HL_FRESH_BARS
+    struct_from = max(0, struct_to - HL_WINDOW)
+    span = struct_to - struct_from
+    if n < HL_FRESH_BARS + 20 or span < 20:
+        return None
+    hi_i = _arg_hl_extreme(bars, struct_from, struct_to, "high")
+    lo_i = _arg_hl_extreme(bars, struct_from, struct_to, "low")
+    return {
+        "up": _pack_hl_level(bars, "support", lo_i, HL_WINDOW),
+        "down": _pack_hl_level(bars, "resistance", hi_i, HL_WINDOW),
+        "window": HL_WINDOW,
+    }
+
+
+def _apply_hl_fallback(analysis, bars):
+    """A side with no trend line gets that side's 200-bar high or low."""
+    if not analysis:
+        return analysis
+    need_up = not analysis.get("up")
+    need_down = not analysis.get("down")
+    if not need_up and not need_down:
+        return analysis
+    hl = _analyze_hl200(bars)
+    if not hl:
+        return analysis
+    why = dict(analysis.get("why") or {})
+    if need_up and hl.get("up"):
+        analysis["up"] = hl["up"]
+        why["support"] = None
+    if need_down and hl.get("down"):
+        analysis["down"] = hl["down"]
+        why["resistance"] = None
+    if not analysis.get("window") and hl.get("window"):
+        analysis["window"] = hl["window"]
+    analysis["why"] = why
+    return analysis
+
+
 def _empty_miss():
     return {"rank": -1, "tried": 0, "maxTouches": 0, "fail": None, "bodyN": 0, "wickN": 0, "touches": 0}
 
@@ -733,7 +800,7 @@ def analyze_symbol(bars, windows=None):
     for L in (up, down):
         if L and L.get("windowSize"):
             used = L["windowSize"] if used is None else max(used, L["windowSize"])
-    return {"up": up, "down": down, "window": used, "why": why}
+    return _apply_hl_fallback({"up": up, "down": down, "window": used, "why": why}, bars)
 
 
 def shift_line(L, offset: int):
