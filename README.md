@@ -1,6 +1,6 @@
 # stocktw
 
-**台灣50、中型100、富櫃50** 日線掃描器：沿用 [stock-us](https://github.com/1mckw/stock-us) 框架（四點成線趨勢線、Creek / Ice、Chartpack），只保留台股商品。代號旁顯示公司名稱（Yahoo 上市 `.TW`、上櫃 `.TWO`）。
+**台灣50、中型100、富櫃50** 日線掃描器：沿用 [stock-us](https://github.com/1mckw/stock-us) 現在這套四點成線（觸點合併、收盤超出 1.5% 才算突破、觸點較多的前一條線會留下）。商品仍是這三個指數。代號旁顯示公司名稱（Yahoo 上市 `.TW`、上櫃 `.TWO`）。
 
 ## 本機執行
 
@@ -13,7 +13,7 @@ python server.py
 - `server.py`：靜態頁面、Yahoo 圖表代理、成分股名單、Chartpack 存檔
 - `listed.json`：台灣50 / 中型100 / 富櫃50 代號與公司名稱
 - `ndx100-scanner.html`：掃描與圖表 UI（含手機版面）；可用 ALL / 台灣50 / 中型100 / 富櫃50 篩選
-- `scan.py`：無介面掃描（與網頁同一套規則）
+- `scan.py`：無介面掃描（與網頁同一套規則）。Chartpack 最多最近 1000 根、不存成交量；預覽預設 400 根
 
 ```bash
 python scan.py
