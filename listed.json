@@ -1,5 +1,5 @@
 {
-  "count": 201,
+  "count": 200,
   "indexes": {
     "tw50": {
       "label": "台灣50",
@@ -7,7 +7,7 @@
     },
     "mid100": {
       "label": "中型100",
-      "count": 101
+      "count": 100
     },
     "otc50": {
       "label": "富櫃50",
@@ -949,14 +949,6 @@
       "symbol": "3491.TWO",
       "indexes": [
         "otc50"
-      ]
-    },
-    {
-      "code": "3519",
-      "name": "綠能環保",
-      "symbol": "3519.TW",
-      "indexes": [
-        "mid100"
       ]
     },
     {
